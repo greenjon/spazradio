@@ -1,0 +1,58 @@
+name: Prune Old Releases
+
+# Keeps the 3 newest full releases and the 3 newest pre-releases (nightlies, betas); deletes the rest.
+# Nightly tags go with their release. Version tags (v*) stay, so `git checkout v1.6.3` still works.
+# The release GitHub marks "Latest" is never deleted: spaz.org/go/ links releases/latest/download/app-release.apk.
+# Drafts are left alone.
+
+on:
+  workflow_run:
+    workflows: ["Nightly Debug Build", "Release Build"]
+    types: [completed]
+  release:
+    types: [published]   # hand-made full releases (gh release create ... with your own login)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List what would be deleted, delete nothing"
+        type: boolean
+        default: true
+
+concurrency:
+  group: prune-releases
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      KEEP: 3
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+    steps:
+      - name: Delete releases past the newest ${{ env.KEEP }} of each kind
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)
+          gh api --paginate "repos/$GH_REPO/releases" \
+            --jq '.[] | select(.draft | not) | [.created_at, .prerelease, .tag_name] | @tsv' > all.tsv
+
+          for kind in false true; do
+            awk -F'\t' -v k="$kind" '$2 == k' all.tsv | sort -r | tail -n +$((KEEP + 1)) | cut -f3
+          done > doomed.txt
+
+          echo "Latest (protected): ${latest:-none}"
+          echo "Dry run: $DRY_RUN. Deleting $(grep -cvx -- "$latest" doomed.txt || true) release(s):"
+          while read -r tag; do
+            [ -z "$tag" ] || [ "$tag" = "$latest" ] && continue
+            echo "  $tag"
+            [ "$DRY_RUN" = "true" ] && continue
+            if [[ "$tag" == nightly-* ]]; then
+              gh release delete "$tag" --yes --cleanup-tag
+            else
+              gh release delete "$tag" --yes
+            fi
+          done < doomed.txt
