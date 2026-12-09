@@ -40,7 +40,9 @@ and versionName from `app/build.gradle.kts`, adds a build entry and builds it. N
        reference binary successfully", allowed signer 38b4f1fb), with F-Droid's JDK 21. No code change needed.
        `fdroid lint`, `rewritemeta`, `checkupdates` (tags ^v[0-9.]+$) and `scanner` are clean.
 4. [x] Metadata file `docs/fdroid/llm.slop.spazradio.yml`.
-5. [ ] Owner: fork https://gitlab.com/fdroid/fdroiddata as greenjon23, add the file on a branch, open the MR with the
+5. [x] 2026-12-09: MR https://gitlab.com/fdroid/fdroiddata/-/merge_requests/61456 opened (fork greenjon23/fdroiddata,
+       branch llm.slop.spazradio). CI "fdroid build" matched the GitHub APK (allowed signer 38b4f1fb). Awaiting review.
+       Original step: fork https://gitlab.com/fdroid/fdroiddata as greenjon23, add the file on a branch, open the MR with the
        "App inclusion" template. Mention the earlier inclusion (!30633) and that the app was removed while disabled.
        No GitLab credentials on the dev machine, so this step is the owner's. MR text: `docs/fdroid/README.md`.
        Watch the MR pipeline: its "fdroid build" job does the reproducibility check for real.
