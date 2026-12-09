@@ -26,7 +26,7 @@ A release build is signed from environment variables (`KEYSTORE_PATH`, `KEYSTORE
 
 To update the visuals, run `scripts/sync_visuals.sh` (see above); never edit `lsd-visuals/` by hand.
 
-Before a release, see [docs/audit.md](docs/audit.md).
+Before a release, see [docs/audit.md](docs/audit.md). F-Droid (submission in progress) ships our own signed APK as a reproducible build: see [docs/fdroid/README.md](docs/fdroid/README.md) for the release steps that keep it matching.
 
 Translated for EN, ES, FR, DE.
 

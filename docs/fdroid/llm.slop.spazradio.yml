@@ -1,0 +1,34 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Streams radio, schedule, chat and visuals updates from spaz.org.
+Categories:
+  - Internet
+  - Multimedia
+License: MIT
+AuthorName: greenjon
+AuthorWebSite: https://www.mutantfest.org/
+WebSite: https://spaz.radio
+SourceCode: https://github.com/greenjon/spazradio
+IssueTracker: https://github.com/greenjon/spazradio/issues
+Changelog: https://github.com/greenjon/spazradio/releases
+
+AutoName: SPAZ Radio
+
+RepoType: git
+Repo: https://github.com/greenjon/spazradio.git
+Binaries: https://github.com/greenjon/spazradio/releases/download/v%v/app-release.apk
+
+Builds:
+  - versionName: 2.0.4
+    versionCode: 210
+    commit: a5b278085187a46ac32d15d5c2a8d8a67ca9fde2
+    subdir: app
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: 38b4f1fbd97df10618914182b9521055c5c935967af7d0bb1767658f8dc1e475
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 2.0.4
+CurrentVersionCode: 210

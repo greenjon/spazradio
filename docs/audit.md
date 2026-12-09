@@ -194,7 +194,7 @@ Files: manifest (shared), `PRIVACY.md`, `SpazNetwork`/`NetworkMonitor` (shared),
 ### A9. Build and release
 
 Files: Gradle files and lockfiles (shared), `proguard-rules.pro`, `.github/workflows/*`, `fastlane/{Appfile,Fastfile}`,
-`Gemfile`, `key.properties.example`, `app/release/*`.
+`Gemfile`, `key.properties.example`, `app/release/*`, `docs/fdroid/*`, `scripts/fdroid_check.sh`.
 
 - `versionCode` is greater than the last released one, on GitHub and Play.
 - `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` exists and is at most 500 characters.
@@ -206,6 +206,8 @@ Files: Gradle files and lockfiles (shared), `proguard-rules.pro`, `.github/workf
   it.
 - CI runs unit tests and lint before publishing (`testDebugUnitTest lintDebug` in `release.yml` and `nightly.yml`).
 - A release build without signing secrets fails unless `-PallowDebugSigning` is given on purpose.
+- F-Droid (reproducible build, see `docs/fdroid/README.md`): the GitHub APK is built from the clean tagged commit
+  with the master key, the tag is plain `vX.Y.Z`, and `scripts/fdroid_check.sh <versionCode>` passes.
 - No junk is tracked. Candidates seen so far are `exit`, `.kotlin/errors/*.log` and `app/release/output-metadata.json`.
 
 ### A10. Docs, store text, tracking
