@@ -1,0 +1,41 @@
+/* spazradio.greenjon.com theme: the app's Neon theme, deep blue with neon green and yellow.
+   The layout is greenjon-web's kit/base.css (assets/kit/base.css); this file sets its colors and adds SPAZ Radio's own sections. */
+:root {
+  --bg: #06041f;
+  --panel: #110a52;
+  --line: #2b2394;
+  --text: #eeeeff;
+  --muted: #aeaadd;
+  --accent: #00ff00;
+  --accent-hi: #ffff00;
+  --on-accent: #000;
+  color-scheme: dark;
+}
+h2 { color: var(--accent-hi); }
+
+.hero-logo { display: block; width: min(320px, 70vw); margin: 0 auto 8px; }
+.hero h1 { font-size: clamp(2.4rem, 7vw, 4rem); margin-bottom: 16px; }
+
+/* Screenshots: a row that scrolls sideways on small screens */
+.shots { padding: 32px 0 56px; }
+.shots-track { display: flex; gap: 22px; justify-content: center; overflow-x: auto; padding: 8px 24px 16px;
+  scroll-snap-type: x mandatory; }
+.shots figure { margin: 0; flex: 0 0 200px; scroll-snap-align: center; text-align: center; }
+.shots img { border-radius: 18px; border: 2px solid var(--line); background: #000; }
+.shots figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+@media (max-width: 1150px) { .shots-track { justify-content: flex-start; } }
+
+.visuals { background: var(--panel); }
+.visuals-inner { display: grid; grid-template-columns: 1fr 240px; gap: 40px; align-items: center; }
+.visuals-inner h2 { text-align: left; }
+.visuals-inner img { border-radius: 18px; border: 2px solid var(--accent); }
+@media (max-width: 760px) {
+  .visuals-inner { grid-template-columns: 1fr; }
+  .visuals-inner h2 { text-align: center; }
+  .visuals-inner img { max-width: 240px; margin: 0 auto; display: block; }
+}
+
+@media (max-width: 640px) {
+  .shots figure { flex-basis: 170px; }
+  .site-nav a:nth-child(1), .site-nav a:nth-child(3) { display: none; }  /* Features, Source: keep Privacy and Download */
+}
