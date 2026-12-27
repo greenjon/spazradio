@@ -1,0 +1,4 @@
+SPAZ Radio 2.0.5
+- Playing a show while it downloads now streams it instead of stopping.
+- Downloads still running when the app closed are picked up again, not downloaded twice.
+- The listener photos and logos are no longer built into the visuals: we have no license to ship them. spaz.org/tv still shows them.
