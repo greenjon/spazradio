@@ -19,9 +19,9 @@ Repo: https://github.com/greenjon/spazradio.git
 Binaries: https://github.com/greenjon/spazradio/releases/download/v%v/app-release.apk
 
 Builds:
-  - versionName: 2.0.4
-    versionCode: 210
-    commit: a5b278085187a46ac32d15d5c2a8d8a67ca9fde2
+  - versionName: 2.0.5
+    versionCode: 211
+    commit: 27fada5bcfe851a8abf2ea5c1b23123267e07315
     subdir: app
     gradle:
       - yes
@@ -30,5 +30,5 @@ AllowedAPKSigningKeys: 38b4f1fbd97df10618914182b9521055c5c935967af7d0bb1767658f8
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 2.0.4
-CurrentVersionCode: 210
+CurrentVersion: 2.0.5
+CurrentVersionCode: 211
