@@ -173,7 +173,7 @@ fun RadioApp(
 
     // The jukebox show on the stream, offered for download beside the title (never during a live show).
     val jukeboxFile by radioViewModel.jukeboxFile.collectAsState()
-    val downloadingUrls by archiveViewModel.downloadingUrls.collectAsState()
+    val downloadingFiles by archiveViewModel.downloadingFiles.collectAsState()
     val downloadedFiles by archiveViewModel.downloadedFiles.collectAsState()
     // Looked up again when the show changes or the archive list grows; null hides the button.
     val jukeboxShow by produceState<ArchiveShow?>(null, jukeboxFile, archiveCount) {
@@ -184,7 +184,7 @@ fun RadioApp(
     }
     val headerDownload = jukeboxShow?.let { show ->
         when {
-            show.url in downloadingUrls -> HeaderDownload.DOWNLOADING
+            archiveViewModel.fileNameFor(show) in downloadingFiles -> HeaderDownload.DOWNLOADING
             archiveViewModel.fileNameFor(show) in downloadedFiles -> HeaderDownload.DOWNLOADED
             else -> HeaderDownload.AVAILABLE
         }

@@ -1,7 +1,6 @@
 package llm.slop.spazradio
 
 import android.app.Application
-import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +27,8 @@ sealed class ArchiveUiState {
     data class Success(
         val filteredShows: List<ArchiveShow>,
         val downloadedUrls: Set<String> = emptySet(),
-        val downloadingUrls: Set<String> = emptySet()
+        /** File names still downloading; see [ArchiveViewModel.fileNameFor]. */
+        val downloadingFiles: Set<String> = emptySet()
     ) : ArchiveUiState()
     data class EmptySearch(val query: String) : ArchiveUiState()
     data class Error(val message: String) : ArchiveUiState()
@@ -75,7 +75,7 @@ class ArchiveViewModel(
 
     private fun observeDownloads() {
         viewModelScope.launch {
-            downloadTracker.downloadingUrls.collectLatest { downloading ->
+            downloadTracker.downloadingFiles.collectLatest { downloading ->
                 updateUiWithDownloads(downloading = downloading)
             }
         }
@@ -173,7 +173,7 @@ class ArchiveViewModel(
                     _uiState.value = ArchiveUiState.Success(
                         filteredShows = filtered,
                         downloadedUrls = downloadedUrls,
-                        downloadingUrls = downloadTracker.downloadingUrls.value
+                        downloadingFiles = downloadTracker.downloadingFiles.value
                     )
                 }
             }
@@ -333,7 +333,7 @@ class ArchiveViewModel(
                 _uiState.update { state ->
                     (state as? ArchiveUiState.Success)?.copy(
                         downloadedUrls = downloaded,
-                        downloadingUrls = downloadTracker.downloadingUrls.value
+                        downloadingFiles = downloadTracker.downloadingFiles.value
                     ) ?: state
                 }
             }
@@ -342,32 +342,20 @@ class ArchiveViewModel(
 
     private fun updateUiWithDownloads(downloading: Set<String>) {
         _uiState.update { state ->
-            (state as? ArchiveUiState.Success)?.copy(downloadingUrls = downloading) ?: state
+            (state as? ArchiveUiState.Success)?.copy(downloadingFiles = downloading) ?: state
         }
     }
 
-    private suspend fun getDownloadedUrls(shows: List<ArchiveShow>): Set<String> = withContext(Dispatchers.IO) {
-        val downloaded = mutableSetOf<String>()
-        val directory = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "SPAZRadio"
-        )
-        val filesOnDisk = directory.list()?.toSet() ?: emptySet()
-        
-        shows.forEach { show ->
-            val fileName = downloadTracker.getFileName(show)
-            if (filesOnDisk.contains(fileName)) {
-                downloaded.add(show.url)
-            }
-        }
-        downloaded
+    private suspend fun getDownloadedUrls(shows: List<ArchiveShow>): Set<String> = withContext(Dispatchers.Default) {
+        val finished = downloadTracker.downloadedFiles.value
+        shows.filter { downloadTracker.getFileName(it) in finished }.mapTo(mutableSetOf()) { it.url }
     }
 
     fun downloadArchive(show: ArchiveShow) {
         downloadTracker.startDownload(show)
     }
 
-    val downloadingUrls: StateFlow<Set<String>> = downloadTracker.downloadingUrls
+    val downloadingFiles: StateFlow<Set<String>> = downloadTracker.downloadingFiles
     val downloadedFiles: StateFlow<Set<String>> = downloadTracker.downloadedFiles
 
     /** Titles of shows whose download failed to start or failed; see [DownloadTracker.failures]. */
@@ -419,14 +407,8 @@ class ArchiveViewModel(
         }
     }
 
-    fun getLocalFileIfDownloaded(show: ArchiveShow): File? {
-        val directory = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "SPAZRadio"
-        )
-        val file = File(directory, downloadTracker.getFileName(show))
-        return if (file.exists()) file else null
-    }
+    /** The finished download of [show] to play from, or null to stream it (also while it is still downloading). */
+    fun getLocalFileIfDownloaded(show: ArchiveShow): File? = downloadTracker.finishedFile(show)
 }
 
 /** The feed entry for a jukebox file: the same URL, else the same file name (any folder), else null. */

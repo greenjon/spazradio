@@ -28,10 +28,14 @@ class DownloadTracker(private val application: Application) {
     private val downloadManager = application.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    private val _downloadingUrls = MutableStateFlow<Set<String>>(emptySet())
-    val downloadingUrls: StateFlow<Set<String>> = _downloadingUrls.asStateFlow()
+    /**
+     * File names (see [getFileName]) that DownloadManager is still writing, including downloads started before the
+     * app was last closed. Such a file already exists in Music/SPAZRadio but cannot be read yet.
+     */
+    private val _downloadingFiles = MutableStateFlow<Set<String>>(emptySet())
+    val downloadingFiles: StateFlow<Set<String>> = _downloadingFiles.asStateFlow()
 
-    /** File names in Music/SPAZRadio; see [getFileName]. */
+    /** Finished downloads: file names in Music/SPAZRadio that are not in [downloadingFiles]. */
     private val _downloadedFiles = MutableStateFlow<Set<String>>(emptySet())
     val downloadedFiles: StateFlow<Set<String>> = _downloadedFiles.asStateFlow()
 
@@ -40,13 +44,49 @@ class DownloadTracker(private val application: Application) {
     /** One-shot events: the title of a show whose download could not start or failed later. */
     val failures: SharedFlow<String> = _failures.asSharedFlow()
 
+    private val directory: File
+        get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "SPAZRadio")
+
     init {
-        refreshDownloadedFiles()
+        scope.launch {
+            resumeRunningDownloads()
+            refreshDownloadedFiles()
+        }
+    }
+
+    /** Picks up downloads DownloadManager is still running from an earlier app session, so they are not restarted. */
+    private fun resumeRunningDownloads() {
+        val query = DownloadManager.Query().setFilterByStatus(
+            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED
+        )
+        try {
+            downloadManager.query(query)?.use { cursor ->
+                val idIndex = cursor.getColumnIndex(DownloadManager.COLUMN_ID)
+                val uriIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                val titleIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                if (idIndex == -1 || uriIndex == -1) return
+                while (cursor.moveToNext()) {
+                    val fileName = fileNameIn(directory, cursor.getString(uriIndex)) ?: continue
+                    val title = if (titleIndex == -1) fileName else cursor.getString(titleIndex) ?: fileName
+                    _downloadingFiles.update { it + fileName }
+                    startPolling(fileName, title, cursor.getLong(idIndex))
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("DownloadTracker", "Could not list running downloads", e)
+        }
+    }
+
+    /** The finished download of [show], or null when it is not downloaded or still downloading. */
+    fun finishedFile(show: ArchiveShow): File? {
+        val fileName = getFileName(show)
+        if (fileName in _downloadingFiles.value) return null
+        return File(directory, fileName).takeIf { it.exists() }
     }
 
     fun startDownload(show: ArchiveShow) {
         val fileName = getFileName(show)
-        if (_downloadingUrls.value.contains(show.url) || _downloadedFiles.value.contains(fileName)) return
+        if (fileName in _downloadingFiles.value || fileName in _downloadedFiles.value) return
 
         val url = secureUrl(show.url)
         if (url == null) {
@@ -63,9 +103,9 @@ class DownloadTracker(private val application: Application) {
 
         try {
             val id = downloadManager.enqueue(request)
-            _downloadingUrls.update { it + show.url }
+            _downloadingFiles.update { it + fileName }
 
-            startPolling(show, id)
+            startPolling(fileName, show.title, id)
         } catch (e: Exception) {
             // On Android 7-9 this is a SecurityException when WRITE_EXTERNAL_STORAGE was not granted.
             Log.e("DownloadTracker", "Download failed for ${show.url}", e)
@@ -73,7 +113,7 @@ class DownloadTracker(private val application: Application) {
         }
     }
 
-    private fun startPolling(show: ArchiveShow, downloadId: Long) {
+    private fun startPolling(fileName: String, title: String, downloadId: Long) {
         scope.launch {
             var isFinished = false
             while (!isFinished) {
@@ -86,38 +126,35 @@ class DownloadTracker(private val application: Application) {
                         val status = cursor.getInt(statusIndex)
                         if (status == DownloadManager.STATUS_SUCCESSFUL) {
                             isFinished = true
-                            onDownloadComplete(show.url)
+                            onDownloadComplete(fileName)
                         } else if (status == DownloadManager.STATUS_FAILED) {
                             isFinished = true
-                            onDownloadFailed(show)
+                            onDownloadFailed(fileName, title)
                         }
                     }
                 } else {
                     isFinished = true
-                    onDownloadComplete(show.url) // Assume finished if gone
+                    onDownloadComplete(fileName) // Assume finished if gone
                 }
                 cursor.close()
             }
         }
     }
 
-    private fun onDownloadComplete(url: String) {
-        _downloadingUrls.update { it - url }
+    private fun onDownloadComplete(fileName: String) {
+        _downloadingFiles.update { it - fileName }
         refreshDownloadedFiles()
     }
 
-    private fun onDownloadFailed(show: ArchiveShow) {
-        _downloadingUrls.update { it - show.url }
-        _failures.tryEmit(show.title)
+    private fun onDownloadFailed(fileName: String, title: String) {
+        _downloadingFiles.update { it - fileName }
+        refreshDownloadedFiles()
+        _failures.tryEmit(title)
     }
 
     fun refreshDownloadedFiles() {
         scope.launch {
-            val directory = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-                "SPAZRadio"
-            )
-            _downloadedFiles.value = directory.list()?.toSet() ?: emptySet()
+            _downloadedFiles.value = (directory.list()?.toSet() ?: emptySet()) - _downloadingFiles.value
         }
     }
 
@@ -129,6 +166,13 @@ class DownloadTracker(private val application: Application) {
     }
 
     companion object {
+        /** The file name of a DownloadManager local URI (`file:///…/Music/SPAZRadio/x.ogg`) in [dir], else null. */
+        fun fileNameIn(dir: File, localUri: String?): String? {
+            val path = try { URI(localUri ?: return null).path } catch (_: Exception) { return null } ?: return null
+            val file = File(path)
+            return if (file.parentFile?.path == dir.path) file.name else null
+        }
+
         /**
          * The URL to hand to DownloadManager (a system process that ignores the app's cleartext policy):
          * https on a spaz.org host only. An http URL on such a host is upgraded; anything else is null.
