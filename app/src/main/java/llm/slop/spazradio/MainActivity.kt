@@ -522,6 +522,17 @@ fun MainLayout(
         label = "controlsAlpha"
     )
 
+    // Text and buttons get lost against the visuals, so the controls sit on a translucent backing. It needs to be
+    // heavier under the Light theme, whose mid-gray text has little contrast to spare.
+    val systemDark = isSystemInDarkTheme()
+    val controlsScrim = when {
+        !showOscilloscope -> Color.Transparent
+        appTheme == AppTheme.NEON -> Color.Black.copy(alpha = 0.6f)
+        appTheme == AppTheme.LIGHT || (appTheme == AppTheme.AUTO && !systemDark) ->
+            MaterialTheme.colorScheme.background.copy(alpha = 0.85f)
+        else -> Color.Black.copy(alpha = 0.7f)
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -552,7 +563,7 @@ fun MainLayout(
                             .padding(innerPadding)
                             .imePadding()
                     ) {
-                        Box(Modifier.graphicsLayer { alpha = controlsAlpha }) {
+                        Box(Modifier.graphicsLayer { alpha = controlsAlpha }.background(controlsScrim)) {
                             header()
                         }
 
@@ -581,6 +592,7 @@ fun MainLayout(
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .graphicsLayer { alpha = controlsAlpha }
+                            .background(controlsScrim)
                     ) {
                         footer()
                     }
@@ -614,7 +626,7 @@ fun MainLayout(
                         }
                         // Typing in chat needs every bit of height, so the strip steps aside for the keyboard.
                         if (!isKeyboardOpen) {
-                            Box(Modifier.graphicsLayer { alpha = controlsAlpha }) {
+                            Box(Modifier.graphicsLayer { alpha = controlsAlpha }.background(controlsScrim)) {
                                 cinemaStrip()
                             }
                         }
@@ -627,7 +639,7 @@ fun MainLayout(
                             .fillMaxSize()
                             .imePadding()
                     ) {
-                        Box(Modifier.graphicsLayer { alpha = controlsAlpha }) {
+                        Box(Modifier.graphicsLayer { alpha = controlsAlpha }.background(controlsScrim)) {
                             header()
                         }
                         val panelWidth = (screenWidth * 0.32f).coerceIn(320.dp, 440.dp)
@@ -648,7 +660,8 @@ fun MainLayout(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f))
-                                    .graphicsLayer { alpha = controlsAlpha },
+                                    .graphicsLayer { alpha = controlsAlpha }
+                                    .background(controlsScrim),
                                 contentAlignment = Alignment.Center
                             ) {
                                 footer()

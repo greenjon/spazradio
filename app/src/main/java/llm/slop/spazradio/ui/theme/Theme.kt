@@ -11,12 +11,12 @@ import androidx.compose.ui.graphics.Color
 import llm.slop.spazradio.AppTheme
 
 private val LunarizedDarkColorScheme = darkColorScheme(
-    primary = LunarizedGreen,
+    primary = LunarizedGreenOnDark,
     secondary = LunarizedBlue,
     tertiary = LunarizedMagenta,
     background = LunarizedBase03,
     surface = LunarizedBase02,
-    onPrimary = LunarizedBase3, // Selected icon
+    onPrimary = LunarizedBase03, // Selected icon: dark, since light on the olive is only 2:1
     onSecondary = LunarizedBase3, // Unselected icon (Base 3 on/off for dark)
     onTertiary = LunarizedBase3,
     onBackground = LunarizedBase0,

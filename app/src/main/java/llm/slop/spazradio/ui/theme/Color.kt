@@ -27,6 +27,9 @@ val LunarizedBlue = Color(0xFF2284c1)
 val LunarizedCyan = Color(0xFF25968d)
 val LunarizedGreen = Color(0xFF7a8d00)
 
+// Lighter variant for the Dark scheme: 6.6:1 on the panel color, where LunarizedGreen only reaches 4.3:1.
+val LunarizedGreenOnDark = Color(0xFF9bb200)
+
 // Darker variants for the Light scheme, so text and small labels reach 4.5:1 on the panel colors.
 val LunarizedGreenOnLight = Color(0xFF556300)
 val LunarizedBase01Deep = Color(0xFF3F565F)
