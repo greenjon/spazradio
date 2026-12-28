@@ -128,7 +128,7 @@ fun ArchiveContent(
                             key = { show -> show.url }
                         ) { show ->
                             val isDownloaded = state.downloadedUrls.contains(show.url)
-                            val isDownloading = archiveViewModel.fileNameFor(show) in state.downloadingFiles
+                            val isDownloading = archiveViewModel.isDownloading(show, state.downloadingFiles)
                             
                             ArchiveShowRow(
                                 show = show,

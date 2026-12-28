@@ -27,7 +27,7 @@ sealed class ArchiveUiState {
     data class Success(
         val filteredShows: List<ArchiveShow>,
         val downloadedUrls: Set<String> = emptySet(),
-        /** File names still downloading; see [ArchiveViewModel.fileNameFor]. */
+        /** File names still downloading; see [ArchiveViewModel.isDownloading]. */
         val downloadingFiles: Set<String> = emptySet()
     ) : ArchiveUiState()
     data class EmptySearch(val query: String) : ArchiveUiState()
@@ -64,6 +64,7 @@ class ArchiveViewModel(
 
     init {
         allShows = repository.getCachedArchives()
+        downloadTracker.setFeed(allShows)
         _cachedArchiveCount.value = allShows.size
         if (allShows.isNotEmpty()) {
             filterShows("")
@@ -115,6 +116,7 @@ class ArchiveViewModel(
                 val shows = repository.fetchArchiveFeed()
                 if (shows.isNotEmpty()) {
                     allShows = shows
+                    downloadTracker.setFeed(shows)
                     _cachedArchiveCount.value = shows.size
                     filterShows(_searchQuery.value)
                 } else if (allShows.isEmpty()) {
@@ -348,7 +350,7 @@ class ArchiveViewModel(
 
     private suspend fun getDownloadedUrls(shows: List<ArchiveShow>): Set<String> = withContext(Dispatchers.Default) {
         val finished = downloadTracker.downloadedFiles.value
-        shows.filter { downloadTracker.getFileName(it) in finished }.mapTo(mutableSetOf()) { it.url }
+        shows.filter { downloadTracker.isDownloaded(it, finished) }.mapTo(mutableSetOf()) { it.url }
     }
 
     fun downloadArchive(show: ArchiveShow) {
@@ -361,7 +363,13 @@ class ArchiveViewModel(
     /** Titles of shows whose download failed to start or failed; see [DownloadTracker.failures]. */
     val downloadFailures = downloadTracker.failures
 
-    fun fileNameFor(show: ArchiveShow): String = downloadTracker.getFileName(show)
+    /** True when [show] is in [downloading], a snapshot of [downloadingFiles]. */
+    fun isDownloading(show: ArchiveShow, downloading: Set<String>): Boolean =
+        downloadTracker.isDownloading(show, downloading)
+
+    /** True when [show] is in [downloaded], a snapshot of [downloadedFiles]. */
+    fun isDownloaded(show: ArchiveShow, downloaded: Set<String>): Boolean =
+        downloadTracker.isDownloaded(show, downloaded)
 
     /**
      * The archive entry for the jukebox show on the stream, or null when there is nothing to download (the button

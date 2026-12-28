@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import llm.slop.spazradio.data.ArchiveShow
+import llm.slop.spazradio.fileNameOf
 import java.io.File
 import java.net.URI
 
@@ -29,7 +30,7 @@ class DownloadTracker(private val application: Application) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /**
-     * File names (see [getFileName]) that DownloadManager is still writing, including downloads started before the
+     * File names (see [fileNamesOf]) that DownloadManager is still writing, including downloads started before the
      * app was last closed. Such a file already exists in Music/SPAZRadio but cannot be read yet.
      */
     private val _downloadingFiles = MutableStateFlow<Set<String>>(emptySet())
@@ -43,6 +44,18 @@ class DownloadTracker(private val application: Application) {
 
     /** One-shot events: the title of a show whose download could not start or failed later. */
     val failures: SharedFlow<String> = _failures.asSharedFlow()
+
+    /**
+     * Old-style names ([legacyFileName]) that more than one show in the feed shares, such as two shows with one title
+     * on one day. A file with such a name can't be told apart, so it counts for none of them. Set by [setFeed].
+     */
+    @Volatile
+    private var sharedLegacyNames: Set<String> = emptySet()
+
+    /** Tells the tracker which shows the archive feed lists, to find old-style names that two shows share. */
+    fun setFeed(shows: List<ArchiveShow>) {
+        sharedLegacyNames = shows.groupingBy { legacyFileName(it) }.eachCount().filterValues { it > 1 }.keys
+    }
 
     private val directory: File
         get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "SPAZRadio")
@@ -79,14 +92,20 @@ class DownloadTracker(private val application: Application) {
 
     /** The finished download of [show], or null when it is not downloaded or still downloading. */
     fun finishedFile(show: ArchiveShow): File? {
-        val fileName = getFileName(show)
-        if (fileName in _downloadingFiles.value) return null
-        return File(directory, fileName).takeIf { it.exists() }
+        val names = fileNamesOf(show)
+        if (names.any { it in _downloadingFiles.value }) return null
+        return names.map { File(directory, it) }.firstOrNull { it.exists() }
     }
 
+    /** True when [show] is in [downloading] (a snapshot of [downloadingFiles]) under any of its names. */
+    fun isDownloading(show: ArchiveShow, downloading: Set<String>): Boolean = fileNamesOf(show).any { it in downloading }
+
+    /** True when [show] is in [downloaded] (a snapshot of [downloadedFiles]) under any of its names. */
+    fun isDownloaded(show: ArchiveShow, downloaded: Set<String>): Boolean = fileNamesOf(show).any { it in downloaded }
+
     fun startDownload(show: ArchiveShow) {
+        if (isDownloading(show, _downloadingFiles.value) || isDownloaded(show, _downloadedFiles.value)) return
         val fileName = getFileName(show)
-        if (fileName in _downloadingFiles.value || fileName in _downloadedFiles.value) return
 
         val url = secureUrl(show.url)
         if (url == null) {
@@ -158,14 +177,36 @@ class DownloadTracker(private val application: Application) {
         }
     }
 
-    fun getFileName(show: ArchiveShow): String {
-        val safeTitle = show.title.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-        val safeDate = show.originalDate.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-        // A jukebox show that isn't in the archive feed has no date.
-        return if (safeDate.isEmpty()) "${safeTitle}.ogg" else "${safeTitle}_${safeDate}.ogg"
+    /**
+     * The names [show]'s download may have in Music/SPAZRadio: [getFileName], then the name versions up to 2.0.5 gave
+     * it, unless another show in the feed has that name too.
+     */
+    fun fileNamesOf(show: ArchiveShow): List<String> {
+        val name = getFileName(show)
+        val legacy = legacyFileName(show)
+        return if (legacy == name || legacy in sharedLegacyNames) listOf(name) else listOf(name, legacy)
     }
 
     companion object {
+        private val unsafe = Regex("[^a-zA-Z0-9.-]")
+
+        /**
+         * The name a new download of [show] is saved as: the file name at the end of its URL, which is different for
+         * every show in the feed (two shows can share a title and a day). [legacyFileName] when the URL has none.
+         */
+        fun getFileName(show: ArchiveShow): String {
+            val fromUrl = fileNameOf(show.url).replace(unsafe, "_")
+            return if (fromUrl.isEmpty() || fromUrl.all { it == '.' || it == '_' }) legacyFileName(show) else fromUrl
+        }
+
+        /** The name versions up to 2.0.5 saved [show] as: title and date, which two shows can share. */
+        fun legacyFileName(show: ArchiveShow): String {
+            val safeTitle = show.title.replace(unsafe, "_")
+            val safeDate = show.originalDate.replace(unsafe, "_")
+            // A jukebox show that isn't in the archive feed has no date.
+            return if (safeDate.isEmpty()) "${safeTitle}.ogg" else "${safeTitle}_${safeDate}.ogg"
+        }
+
         /** The file name of a DownloadManager local URI (`file:///…/Music/SPAZRadio/x.ogg`) in [dir], else null. */
         fun fileNameIn(dir: File, localUri: String?): String? {
             val path = try { URI(localUri ?: return null).path } catch (_: Exception) { return null } ?: return null

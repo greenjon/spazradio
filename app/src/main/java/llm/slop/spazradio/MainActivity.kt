@@ -184,8 +184,8 @@ fun RadioApp(
     }
     val headerDownload = jukeboxShow?.let { show ->
         when {
-            archiveViewModel.fileNameFor(show) in downloadingFiles -> HeaderDownload.DOWNLOADING
-            archiveViewModel.fileNameFor(show) in downloadedFiles -> HeaderDownload.DOWNLOADED
+            archiveViewModel.isDownloading(show, downloadingFiles) -> HeaderDownload.DOWNLOADING
+            archiveViewModel.isDownloaded(show, downloadedFiles) -> HeaderDownload.DOWNLOADED
             else -> HeaderDownload.AVAILABLE
         }
     }
