@@ -349,8 +349,8 @@ class ArchiveViewModel(
     }
 
     private suspend fun getDownloadedUrls(shows: List<ArchiveShow>): Set<String> = withContext(Dispatchers.Default) {
-        val finished = downloadTracker.downloadedFiles.value
-        shows.filter { downloadTracker.isDownloaded(it, finished) }.mapTo(mutableSetOf()) { it.url }
+        val finished = downloadTracker.namesIn(downloadTracker.downloadedFiles.value)
+        shows.filter { downloadTracker.isIn(it, finished) }.mapTo(mutableSetOf()) { it.url }
     }
 
     fun downloadArchive(show: ArchiveShow) {

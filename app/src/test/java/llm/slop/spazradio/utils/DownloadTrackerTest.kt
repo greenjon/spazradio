@@ -50,4 +50,22 @@ class DownloadTrackerTest {
         assertEquals("Spukkin_Faceship_Thu__17_Dec_2026_00_00_00__0000.ogg", DownloadTracker.getFileName(s))
         assertEquals(DownloadTracker.legacyFileName(s), DownloadTracker.getFileName(s))
     }
+
+    @Test
+    fun copiesDownloadManagerMakesCountForTheOriginalName() {
+        assertEquals("Stylus_FLyte_1.ogg", DownloadTracker.copyOf("Stylus_FLyte_1-1.ogg"))
+        assertEquals("Stylus_FLyte_1.ogg", DownloadTracker.copyOf("Stylus_FLyte_1-12.ogg"))
+        assertEquals("x", DownloadTracker.copyOf("x-2"))
+        assertNull(DownloadTracker.copyOf("Stylus_FLyte_1.ogg"))
+        assertNull(DownloadTracker.copyOf("-1.ogg"))
+        val names = DownloadTracker.namesIn(setOf("a-1.ogg", "b.ogg"), known = emptySet())
+        assertEquals(setOf("a-1.ogg", "a.ogg", "b.ogg"), names)
+    }
+
+    @Test
+    fun aFeedShowsOwnNameIsNeverTakenForACopy() {
+        // "2014-07-10-all.ogg" is a show of its own, not a copy of "2014-07-10.ogg".
+        val names = DownloadTracker.namesIn(setOf("2014-07-10-all-1.ogg", "2014-07-10-all.ogg"), known = setOf("2014-07-10-all.ogg"))
+        assertEquals(setOf("2014-07-10-all-1.ogg", "2014-07-10-all.ogg"), names)
+    }
 }

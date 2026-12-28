@@ -52,10 +52,22 @@ class DownloadTracker(private val application: Application) {
     @Volatile
     private var sharedLegacyNames: Set<String> = emptySet()
 
+    /** Every name a feed show's download may have ([fileNamesOf]); a file with one of these is never a [copyOf]. */
+    @Volatile
+    private var feedNames: Set<String> = emptySet()
+
     /** Tells the tracker which shows the archive feed lists, to find old-style names that two shows share. */
     fun setFeed(shows: List<ArchiveShow>) {
         sharedLegacyNames = shows.groupingBy { legacyFileName(it) }.eachCount().filterValues { it > 1 }.keys
+        feedNames = shows.flatMapTo(HashSet()) { listOf(getFileName(it), legacyFileName(it)) }
     }
+
+    /**
+     * The names in [files] stand for: each name, and for a copy `x-1.ogg` also `x.ogg`. DownloadManager saves a copy
+     * when the folder already has the name, which happens after a reinstall: the new install can't see the files
+     * the old one saved, so the show shows Download again and the new download lands next to the old file.
+     */
+    fun namesIn(files: Set<String>): Set<String> = namesIn(files, feedNames)
 
     private val directory: File
         get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "SPAZRadio")
@@ -92,16 +104,27 @@ class DownloadTracker(private val application: Application) {
 
     /** The finished download of [show], or null when it is not downloaded or still downloading. */
     fun finishedFile(show: ArchiveShow): File? {
+        if (isDownloading(show, _downloadingFiles.value)) return null
+        // Only files in the folder listing: a file an earlier install saved still exists() after a reinstall, but this
+        // install may not read it (playing it would hang), and the listing leaves it out.
+        val files = _downloadedFiles.value
         val names = fileNamesOf(show)
-        if (names.any { it in _downloadingFiles.value }) return null
-        return names.map { File(directory, it) }.firstOrNull { it.exists() }
+        val known = feedNames
+        val name = names.firstOrNull { it in files }
+            // A copy saved after a reinstall (see namesIn).
+            ?: files.firstOrNull { it !in known && copyOf(it) in names }
+            ?: return null
+        return File(directory, name).takeIf { it.canRead() }
     }
 
     /** True when [show] is in [downloading] (a snapshot of [downloadingFiles]) under any of its names. */
-    fun isDownloading(show: ArchiveShow, downloading: Set<String>): Boolean = fileNamesOf(show).any { it in downloading }
+    fun isDownloading(show: ArchiveShow, downloading: Set<String>): Boolean = isIn(show, namesIn(downloading))
 
     /** True when [show] is in [downloaded] (a snapshot of [downloadedFiles]) under any of its names. */
-    fun isDownloaded(show: ArchiveShow, downloaded: Set<String>): Boolean = fileNamesOf(show).any { it in downloaded }
+    fun isDownloaded(show: ArchiveShow, downloaded: Set<String>): Boolean = isIn(show, namesIn(downloaded))
+
+    /** True when [show] has one of [names], from [namesIn]: computed once for a whole list of shows. */
+    fun isIn(show: ArchiveShow, names: Set<String>): Boolean = fileNamesOf(show).any { it in names }
 
     fun startDownload(show: ArchiveShow) {
         if (isDownloading(show, _downloadingFiles.value) || isDownloaded(show, _downloadedFiles.value)) return
@@ -135,38 +158,48 @@ class DownloadTracker(private val application: Application) {
     private fun startPolling(fileName: String, title: String, downloadId: Long) {
         scope.launch {
             var isFinished = false
+            // The name DownloadManager writes to, when it isn't fileName (a copy such as x-1.ogg, see namesIn): listed
+            // as downloading too, so the unfinished copy is never taken for a finished download.
+            var savedAs: String? = null
             while (!isFinished) {
                 delay(2000)
                 val query = DownloadManager.Query().setFilterById(downloadId)
                 val cursor: Cursor = downloadManager.query(query)
                 if (cursor.moveToFirst()) {
+                    val uriIndex = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                    val actual = if (uriIndex == -1) null else fileNameIn(directory, cursor.getString(uriIndex))
+                    if (actual != null && actual != fileName && actual != savedAs) {
+                        savedAs?.let { old -> _downloadingFiles.update { it - old } }
+                        savedAs = actual
+                        _downloadingFiles.update { it + actual }
+                    }
                     val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
                     if (statusIndex != -1) {
                         val status = cursor.getInt(statusIndex)
                         if (status == DownloadManager.STATUS_SUCCESSFUL) {
                             isFinished = true
-                            onDownloadComplete(fileName)
+                            onDownloadComplete(setOfNotNull(fileName, savedAs))
                         } else if (status == DownloadManager.STATUS_FAILED) {
                             isFinished = true
-                            onDownloadFailed(fileName, title)
+                            onDownloadFailed(setOfNotNull(fileName, savedAs), title)
                         }
                     }
                 } else {
                     isFinished = true
-                    onDownloadComplete(fileName) // Assume finished if gone
+                    onDownloadComplete(setOfNotNull(fileName, savedAs)) // Assume finished if gone
                 }
                 cursor.close()
             }
         }
     }
 
-    private fun onDownloadComplete(fileName: String) {
-        _downloadingFiles.update { it - fileName }
+    private fun onDownloadComplete(fileNames: Set<String>) {
+        _downloadingFiles.update { it - fileNames }
         refreshDownloadedFiles()
     }
 
-    private fun onDownloadFailed(fileName: String, title: String) {
-        _downloadingFiles.update { it - fileName }
+    private fun onDownloadFailed(fileNames: Set<String>, title: String) {
+        _downloadingFiles.update { it - fileNames }
         refreshDownloadedFiles()
         _failures.tryEmit(title)
     }
@@ -189,6 +222,18 @@ class DownloadTracker(private val application: Application) {
 
     companion object {
         private val unsafe = Regex("[^a-zA-Z0-9.-]")
+        private val copySuffix = Regex("^(.+)-[0-9]+(\\.[^.]*)?$")
+
+        /** [namesIn] with [known] as the feed's names: a file with one of those is that show's, never a copy. */
+        fun namesIn(files: Set<String>, known: Set<String>): Set<String> {
+            val names = HashSet<String>(files)
+            for (file in files) if (file !in known) copyOf(file)?.let { names += it }
+            return names
+        }
+
+        /** For a name DownloadManager gives a copy (`x-1.ogg`, `x-2.ogg`): the name it copies (`x.ogg`), else null. */
+        fun copyOf(file: String): String? =
+            copySuffix.find(file)?.let { it.groupValues[1] + it.groupValues[2] }
 
         /**
          * The name a new download of [show] is saved as: the file name at the end of its URL, which is different for
