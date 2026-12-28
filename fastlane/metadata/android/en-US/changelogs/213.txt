@@ -1,0 +1,4 @@
+SPAZ Radio 2.0.7
+- After reinstalling the app, downloading a show again works: the new copy gets the check mark, and another tap no longer saves yet another copy.
+- Playing a show the earlier install downloaded no longer hangs on Buffering.
+- With visuals on, the header and controls sit on a darker backing so they stay readable, and Dark's olive is lighter.
