@@ -1,0 +1,2 @@
+SPAZ Radio 2.0.6
+- Two shows with the same title on the same day no longer share one download: each is saved under its own file name. Shows downloaded by older versions still count, except where two shows shared a file; download those again.
