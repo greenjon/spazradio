@@ -15,6 +15,7 @@ private const val TAG = "LsdPlayer"
 private const val STARTUP_TIMEOUT_MS = 20_000L
 private const val MAX_RESTARTS = 2
 private const val FIRST_LOOK_GRACE_MS = 6_000L // the first scene needs a moment to load before a freeze can show it
+private const val RESIZE_GRACE_MS = 800L // enough for the page to lay out at a new size and draw it
 
 /**
  * One running picture, outside Compose: the page ([LsdPage]) in [view], its settings, pausing, the delayed audio
@@ -46,6 +47,8 @@ class LsdPlayer(
     private var running = false
     private var warmedUp = false
     private var feeding = false
+    private var frozen = false
+    private var redrawing = false
 
     var settings: VisualsSettings = VisualsSettings()
         set(v) { if (v != field) { field = v; applySettings() } }
@@ -61,7 +64,12 @@ class LsdPlayer(
     /** The WebView, once its page is up (for snapshots and the like). */
     val page: WebView? get() = web?.takeIf { ready }
 
-    init { load() }
+    init {
+        view.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) redrawFrozen()
+        }
+        load()
+    }
 
     private fun load() {
         ready = false
@@ -110,6 +118,8 @@ class LsdPlayer(
         val w = web ?: return
         if (!ready) return
         handler.removeCallbacks(freeze)
+        frozen = false
+        redrawing = false
         Log.d(TAG, "picture active=$active")
         if (active) {
             warmedUp = true
@@ -130,6 +140,22 @@ class LsdPlayer(
         if (active) return@Runnable
         LsdPage.pause(w)
         w.onPause()
+        frozen = true
+        redrawing = false
+    }
+
+    /** A frozen page keeps its old canvas size (say, after a rotation), so let it draw briefly, then freeze it again. */
+    private fun redrawFrozen() {
+        val w = web ?: return
+        if (!ready || active || !(frozen || redrawing)) return
+        handler.removeCallbacks(freeze)
+        if (frozen) {
+            w.onResume()
+            LsdPage.resume(w)
+        }
+        frozen = false
+        redrawing = true
+        handler.postDelayed(freeze, RESIZE_GRACE_MS)
     }
 
     /** True while this player draws and takes the audio. */
@@ -165,6 +191,8 @@ class LsdPlayer(
         stopFeed()
         running = false
         ready = false
+        frozen = false
+        redrawing = false
         handler.removeCallbacks(freeze)
         web?.let { w ->
             control?.detach(w)
