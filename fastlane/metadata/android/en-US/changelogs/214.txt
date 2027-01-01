@@ -1,0 +1,5 @@
+SPAZ Radio 2.0.8
+- The radio no longer starts by itself when you open the app. The first time you press play, the app asks if you want that.
+- Neon's panels are darker, so text stays readable over bright visuals.
+- With a large system font, tab and button labels stay on one line.
+- Turning the phone while nothing plays no longer leaves part of the screen black.

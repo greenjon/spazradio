@@ -88,8 +88,8 @@ configurations.all {
         applicationId = "llm.slop.spazradio"
         minSdk = 24
         targetSdk = 36
-        versionCode = 213
-        versionName = "2.0.7"
+        versionCode = 214
+        versionName = "2.0.8"
     }
 
     compileOptions {
