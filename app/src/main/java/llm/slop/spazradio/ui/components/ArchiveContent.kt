@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -222,6 +224,7 @@ fun LoadingArchivesText() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArchiveShowRow(
     show: ArchiveShow,
@@ -236,29 +239,30 @@ fun ArchiveShowRow(
             .clickable { onPlay() }
             .padding(vertical = 4.dp, horizontal = 4.dp)
     ) {
-        Box(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.CenterStart
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // With a large system font the duration wraps below the date instead of running under the buttons.
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = show.date,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
                 if (!show.duration.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "(${show.duration})",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                 }
             }
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isDownloading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
@@ -292,7 +296,7 @@ fun ArchiveShowRow(
         Text(
             text = show.title,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(8.dp))
         androidx.compose.material3.HorizontalDivider(

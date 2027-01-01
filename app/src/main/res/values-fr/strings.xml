@@ -66,6 +66,10 @@
 
     <string name="playback_settings">Lecture</string>
     <string name="autoplay_radio">Lancer la radio automatiquement</string>
+    <string name="autoplay_ask_title">Lancer la radio automatiquement ?</string>
+    <string name="autoplay_ask_text">SPAZ Radio peut démarrer à chaque ouverture de l\'application. Vous pouvez changer cela dans les Paramètres.</string>
+    <string name="autoplay_ask_yes">Oui</string>
+    <string name="autoplay_ask_no">Non merci</string>
     <string name="audio_quality">Qualité audio</string>
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_low">Basse</string>

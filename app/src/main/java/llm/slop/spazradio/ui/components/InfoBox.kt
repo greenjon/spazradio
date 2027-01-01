@@ -30,9 +30,10 @@ fun InfoBox(
     compact: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    // Neon gets 50% transparent black; every other theme uses its (nearly opaque) surface color.
+    // Neon gets a 70% black backing (green text on it stays above 4.5:1 over white visuals);
+    // every other theme uses its (nearly opaque) surface color.
     val backgroundColor = if (LocalNeonTheme.current) {
-        Color.Black.copy(alpha = 0.5f)
+        Color.Black.copy(alpha = 0.7f)
     } else {
         MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
     }

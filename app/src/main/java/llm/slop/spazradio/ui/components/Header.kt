@@ -68,76 +68,78 @@ fun PlayerHeader(
                 .background(tabRowBackgroundColor)
                 .statusBarsPadding()
         ) {
-            PrimaryTabRow(
-                selectedTabIndex = if (appMode == AppMode.RADIO) 0 else 1,
-                containerColor = Color.Transparent, // Color handled by the outer Box
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                indicator = {
-                    TabRowDefaults.PrimaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(if (appMode == AppMode.RADIO) 0 else 1),
-                        color = MaterialTheme.colorScheme.primary
+            CappedFontScale {
+                PrimaryTabRow(
+                    selectedTabIndex = if (appMode == AppMode.RADIO) 0 else 1,
+                    containerColor = Color.Transparent, // Color handled by the outer Box
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    indicator = {
+                        TabRowDefaults.PrimaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(if (appMode == AppMode.RADIO) 0 else 1),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    divider = {}
+                ) {
+                    Tab(
+                        selected = appMode == AppMode.RADIO,
+                        onClick = { onModeChange(AppMode.RADIO) },
+                        text = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                ControlLabel(
+                                    stringResource(R.string.label_radio).uppercase(),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (listenerCount.isNotBlank()) {
+                                    Text(
+                                        text = listenerCount,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 11.sp,
+                                            shadow = Shadow(
+                                                color = Color.Black.copy(alpha = 0.5f),
+                                                offset = Offset(1f, 1f),
+                                                blurRadius = 2f
+                                            )
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
                     )
-                },
-                divider = {}
-            ) {
-                Tab(
-                    selected = appMode == AppMode.RADIO,
-                    onClick = { onModeChange(AppMode.RADIO) },
-                    text = { 
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                stringResource(R.string.label_radio).uppercase(), 
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (listenerCount.isNotBlank()) {
-                                Text(
-                                    text = listenerCount,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        shadow = Shadow(
-                                            color = Color.Black.copy(alpha = 0.5f),
-                                            offset = Offset(1f, 1f),
-                                            blurRadius = 2f
-                                        )
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
+                    Tab(
+                        selected = appMode == AppMode.ARCHIVES,
+                        onClick = { onModeChange(AppMode.ARCHIVES) },
+                        text = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                ControlLabel(
+                                    stringResource(R.string.label_archives).uppercase(),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (archiveCount > 0) {
+                                    Text(
+                                        text = stringResource(R.string.label_archives_count, archiveCount),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 11.sp,
+                                            shadow = Shadow(
+                                                color = Color.Black.copy(alpha = 0.5f),
+                                                offset = Offset(1f, 1f),
+                                                blurRadius = 2f
+                                            )
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
-                    }
-                )
-                Tab(
-                    selected = appMode == AppMode.ARCHIVES,
-                    onClick = { onModeChange(AppMode.ARCHIVES) },
-                    text = { 
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                stringResource(R.string.label_archives).uppercase(), 
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (archiveCount > 0) {
-                                Text(
-                                    text = stringResource(R.string.label_archives_count, archiveCount),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        shadow = Shadow(
-                                            color = Color.Black.copy(alpha = 0.5f),
-                                            offset = Offset(1f, 1f),
-                                            blurRadius = 2f
-                                        )
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                )
+                    )
+                }
             }
         }
 

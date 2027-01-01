@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import llm.slop.spazradio.ui.components.AutoPlayPrompt
 import llm.slop.spazradio.ui.components.CinemaStrip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -341,6 +342,9 @@ fun RadioApp(
             }
         }
     }
+
+    val askAutoPlay by radioViewModel.askAutoPlay.collectAsState()
+    if (askAutoPlay) AutoPlayPrompt(onAnswer = radioViewModel::setAutoPlayEnabled)
 
     MainLayout(
         screenLayout = screenLayout,

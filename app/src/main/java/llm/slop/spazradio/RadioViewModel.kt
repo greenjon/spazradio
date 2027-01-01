@@ -131,8 +131,12 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         default.javaClass.enumConstants
             ?.firstOrNull { it.name == prefs.getString(key, null) } ?: default
 
-    private val _autoPlayEnabled = MutableStateFlow(prefs.getBoolean("autoplay_enabled", true))
+    private val _autoPlayEnabled = MutableStateFlow(prefs.getBoolean(AUTOPLAY_PREF, false))
     val autoPlayEnabled: StateFlow<Boolean> = _autoPlayEnabled.asStateFlow()
+
+    /** Offers auto-start, once, the first time someone plays the radio without having chosen either way. */
+    private val _askAutoPlay = MutableStateFlow(false)
+    val askAutoPlay: StateFlow<Boolean> = _askAutoPlay.asStateFlow()
 
     private val _audioQuality = MutableStateFlow(LiveStream.savedQuality(prefs))
     val audioQuality: StateFlow<AudioQuality> = _audioQuality.asStateFlow()
@@ -164,12 +168,11 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                     if (_autoPlayEnabled.value) {
                         showLiveStream()
                     } else {
-                        // Switch to live stream item but do not start playback
-                        val isAlreadyLive = controller.currentMediaItem?.mediaId == liveStreamId
-                        if (!isAlreadyLive) {
+                        // Load the live stream but don't start it. If it is already loaded, leave it alone:
+                        // it may be playing in the background while the app is reopened.
+                        if (current == null) {
                             controller.setMediaItem(LiveStream.mediaItem(context))
                         }
-                        controller.playWhenReady = false
                         updateState(controller)
                     }
                 }
@@ -368,6 +371,8 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopPlayback() {
+        // stop() alone leaves playWhenReady on, and a stopped player would then show as "Connecting".
+        mediaController?.pause()
         mediaController?.stop()
     }
 
@@ -400,8 +405,6 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             if (_autoPlayEnabled.value) {
                 showLiveStream()
             } else {
-                // Ensure the player is NOT trying to connect if autoplay is off
-                controller.playWhenReady = false
                 updateState(controller)
             }
         } else if (mode == AppMode.ARCHIVES) {
@@ -429,6 +432,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             if (controller.currentMediaItem?.mediaId == liveStreamId) {
                 showLiveStream()
+                if (!prefs.contains(AUTOPLAY_PREF)) _askAutoPlay.value = true
             } else {
                 controller.play()
             }
@@ -528,7 +532,8 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoPlayEnabled(enabled: Boolean) {
         _autoPlayEnabled.value = enabled
-        prefs.edit().putBoolean("autoplay_enabled", enabled).apply()
+        _askAutoPlay.value = false
+        prefs.edit().putBoolean(AUTOPLAY_PREF, enabled).apply()
     }
 
     fun setAppTheme(theme: AppTheme) {
@@ -541,5 +546,9 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         controllerFuture?.let {
             MediaController.releaseFuture(it)
         }
+    }
+
+    private companion object {
+        const val AUTOPLAY_PREF = "autoplay_enabled"
     }
 }

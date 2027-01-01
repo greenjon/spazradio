@@ -161,31 +161,33 @@ fun CinemaStrip(
 @Composable
 private fun ModeTab(label: String, detail: String, selected: Boolean, onClick: () -> Unit) {
     val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.55f)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-        if (detail.isNotBlank()) {
-            Text(text = detail, fontSize = 10.sp, color = color, maxLines = 1)
+    CappedFontScale {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            ControlLabel(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+            if (detail.isNotBlank()) {
+                Text(text = detail, fontSize = 10.sp, color = color, maxLines = 1)
+            }
+            Box(
+                Modifier
+                    .padding(top = 2.dp)
+                    .width(24.dp)
+                    .height(3.dp)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        RoundedCornerShape(2.dp)
+                    )
+            )
         }
-        Box(
-            Modifier
-                .padding(top = 2.dp)
-                .width(24.dp)
-                .height(3.dp)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    RoundedCornerShape(2.dp)
-                )
-        )
     }
 }
 

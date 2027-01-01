@@ -66,6 +66,10 @@
 
     <string name="playback_settings">Reproducción</string>
     <string name="autoplay_radio">Iniciar radio automáticamente</string>
+    <string name="autoplay_ask_title">¿Iniciar la radio automáticamente?</string>
+    <string name="autoplay_ask_text">SPAZ Radio puede empezar a sonar cada vez que abras la aplicación. Puedes cambiarlo en Ajustes.</string>
+    <string name="autoplay_ask_yes">Sí</string>
+    <string name="autoplay_ask_no">No, gracias</string>
     <string name="audio_quality">Calidad de audio</string>
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_low">Baja</string>
